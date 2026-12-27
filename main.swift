@@ -146,17 +146,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var deadline = Date()
     private var watchdog: DispatchSourceTimer?
     private var activity: NSObjectProtocol?
+    private var permissionPoll: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable],
                           backing: .buffered, defer: false)
         window.title = "Wipedown"
         window.isReleasedWhenClosed = false
-        window.contentView = makeStartView()
-        window.setContentSize(window.contentView!.fittingSize)
+        show(makeStartView())
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        if !AXIsProcessTrusted() { requestPermission() }
 
         // The login screen needs the keyboard, so never stay locked into it.
         let workspace = NSWorkspace.shared.notificationCenter
@@ -175,19 +176,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         covers.isEmpty
     }
 
-    func makeStartView() -> NSView {
-        let info = NSTextField(wrappingLabelWithString:
-            "Locks the keyboard and turns the screen black so you can wipe both. "
-            + "To unlock, press and hold the button in the middle of the screen for 2 seconds.")
-        info.preferredMaxLayoutWidth = 340
-        info.widthAnchor.constraint(equalToConstant: 340).isActive = true
+    private func show(_ view: NSView) {
+        window.contentView = view
+        window.setContentSize(view.fittingSize)
+    }
+
+    private func makeStartView() -> NSView {
         let lock = NSButton(title: "Lock for 5 minutes", target: self, action: #selector(lockFull))
         lock.controlSize = .large
         lock.keyEquivalent = "\r"
         let test = NSButton(title: "Try for 10 seconds", target: self, action: #selector(lockTest))
         test.controlSize = .large
-        let buttons = NSStackView(views: [test, lock])
-        let stack = NSStackView(views: [info, buttons])
+        return makePanel(
+            "Locks the keyboard and turns the screen black so you can wipe both. "
+            + "To unlock, press and hold the button in the middle of the screen for 2 seconds.",
+            [test, lock])
+    }
+
+    private func makePanel(_ message: String, _ buttons: [NSButton]) -> NSView {
+        let info = NSTextField(wrappingLabelWithString: message)
+        info.preferredMaxLayoutWidth = 340
+        info.widthAnchor.constraint(equalToConstant: 340).isActive = true
+        let stack = NSStackView(views: [info, NSStackView(views: buttons)])
         stack.orientation = .vertical
         stack.spacing = 18
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -207,9 +217,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func lock(seconds: Int) {
         guard covers.isEmpty else { return }
-        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-        guard AXIsProcessTrustedWithOptions(prompt as CFDictionary) else {
-            explainPermission()
+        guard AXIsProcessTrusted() else {
+            requestPermission()
             return
         }
         guard !IsSecureEventInputEnabled() else {
@@ -297,30 +306,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return "Accessibility"
     }
 
-    /// macOS 27.3 shows no permission dialog and does not list the app by
-    /// itself, so the steps have to come from here.
-    private func explainPermission() {
-        let alert = NSAlert()
-        alert.messageText = "Wipedown needs permission to block keys"
-        if #available(macOS 27.3, *) {
-            alert.informativeText = """
-                1. In Privacy & Security, open \(permissionName).
-                2. Click + and choose Override System Protections.
-                3. Pick Wipedown in Applications.
-                4. Come back and click the lock button again.
-                """
-        } else {
-            alert.informativeText = """
-                1. In Privacy & Security, open \(permissionName).
-                2. Switch on Wipedown. If it is not listed, add it with +.
-                3. Come back and click the lock button again.
-                """
+    /// macOS 27.3 shows no dialog for this request, but it puts the app under
+    /// Recently Requested in the + menu of the settings page for a few minutes.
+    @objc private func requestPermission() {
+        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+        guard !AXIsProcessTrustedWithOptions(prompt as CFDictionary) else { return permissionGranted() }
+        show(makePermissionView())
+        window.level = .floating  // stays readable over System Settings
+        if let screen = window.screen?.visibleFrame {
+            window.setFrameTopLeftPoint(NSPoint(x: screen.minX + 20, y: screen.maxY - 20))
         }
-        alert.addButton(withTitle: "Open Settings")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:"
             + "com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!)
+        permissionPoll?.invalidate()
+        permissionPoll = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            if AXIsProcessTrusted() { self?.permissionGranted() }
+        }
+    }
+
+    private func permissionGranted() {
+        permissionPoll?.invalidate()
+        permissionPoll = nil
+        show(makeStartView())
+        window.level = .normal
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    private func makePermissionView() -> NSView {
+        let steps: String
+        if #available(macOS 27.3, *) {
+            steps = """
+                1. Click + under the list and pick Wipedown under Recently Requested. \
+                If it is not there, choose it from Applications.
+                2. Click Override System Protections, not Choose Apps.
+                3. Click OK on each of the five warnings, then Allow.
+                4. Confirm with Touch ID or your password.
+                """
+        } else {
+            steps = "Switch on Wipedown in the list. If it is not there, add it with +."
+        }
+        let again = NSButton(title: "Open Settings Again", target: self,
+                             action: #selector(requestPermission))
+        again.controlSize = .large
+        return makePanel(
+            "Wipedown needs \(permissionName) to block keys.\n\n\(steps)\n\n"
+            + "This window changes by itself once the permission is on.", [again])
     }
 
     private func alert(_ title: String, _ detail: String) {

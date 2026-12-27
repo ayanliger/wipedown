@@ -16,16 +16,19 @@ Requires the Xcode command line tools.
 This builds the app, runs its self-test and copies it to `/Applications`,
 replacing any earlier copy.
 
-Blocking keys needs a permission in System Settings > Privacy & Security. On
-macOS 27.3 and later there is no system prompt, so the app is added by hand:
+Blocking keys needs a permission, and macOS requires the user to add it. When it
+is missing, Wipedown opens the right settings page and shows these steps beside
+it (macOS 27.3 and later):
 
-1. Open System & App Protection Override.
-2. Click + and choose Override System Protections.
-3. Pick Wipedown in Applications.
+1. Click + and pick Wipedown under Recently Requested, or from Applications.
+2. Click Override System Protections, not Choose Apps.
+3. Click OK on each of the five warnings, then Allow.
+4. Confirm with Touch ID or the password.
 
-The permission is called Device Control and Data Access in macOS 27.0 to 27.2
-and Accessibility in earlier versions. It gives an app broad control of the Mac
-and can be removed between cleanings.
+The permission is System & App Protection Override in macOS 27.3, Device Control
+and Data Access in 27.0 to 27.2 and Accessibility in earlier versions. It gives
+an app broad control of the Mac. To remove it between cleanings, select Wipedown
+in the list and click the minus button.
 
 ## Use
 
@@ -55,7 +58,15 @@ The keyboard unlocks when any of these happens:
 | Location | Role |
 | --- | --- |
 | `main.swift` | Keyboard block, black cover, start window and self-test |
+| `icon.swift` | Draws the icon set that `AppIcon.icns` is made from |
 | `build.sh` | Build, signing, self-test and install |
+
+To change the icon, edit `icon.swift` and run:
+
+```sh
+swift icon.swift build/AppIcon.iconset
+iconutil -c icns build/AppIcon.iconset -o AppIcon.icns
+```
 
 `build.sh` signs with the first Apple Development certificate it finds, or the
 one named in `SIGN_IDENTITY`. Without a certificate it signs ad hoc, and macOS

@@ -5,8 +5,9 @@ cd "$(dirname "$0")"
 app=build/Wipedown.app
 
 rm -rf build
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
+cp AppIcon.icns "$app/Contents/Resources/"
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.0" main.swift \
     -o "$app/Contents/MacOS/Wipedown"
 
