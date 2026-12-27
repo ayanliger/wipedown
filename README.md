@@ -26,9 +26,20 @@ it (macOS 27.3 and later):
 4. Confirm with Touch ID or the password.
 
 The permission is System & App Protection Override in macOS 27.3, Device Control
-and Data Access in 27.0 to 27.2 and Accessibility in earlier versions. It gives
-an app broad control of the Mac. To remove it between cleanings, select Wipedown
-in the list and click the minus button.
+and Data Access in 27.0 to 27.2 and Accessibility in earlier versions.
+
+> [!IMPORTANT]
+> This permission is much broader than what Wipedown does with it. It would let
+> an app read your data, record what you type and control other apps.
+
+- Why it is needed: stopping a key press before macOS acts on it requires an
+  active event tap, and macOS has no narrower permission for that. Input
+  Monitoring only allows watching keys.
+- What Wipedown does with it: discards key events while the lock is on. It does
+  not record them, write files or use the network. The code that handles events
+  is `shouldBlock` and `KeyboardBlocker` in `main.swift`.
+- How to remove it between cleanings: select Wipedown in the list and click the
+  minus button.
 
 ## Use
 
