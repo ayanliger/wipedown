@@ -208,7 +208,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func lock(seconds: Int) {
         guard covers.isEmpty else { return }
         let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-        guard AXIsProcessTrustedWithOptions(prompt as CFDictionary) else { return }
+        guard AXIsProcessTrustedWithOptions(prompt as CFDictionary) else {
+            explainPermission()
+            return
+        }
         guard !IsSecureEventInputEnabled() else {
             alert("Another app is protecting a password field",
                   "macOS hides key presses from Wipedown while that is on. "
@@ -217,8 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard blocker.start() else {
             alert("The keyboard could not be locked",
-                  "In System Settings, Privacy & Security, Accessibility, "
-                  + "switch Wipedown off and on again, then reopen it.")
+                  "Remove Wipedown from \(permissionName) in System Settings, "
+                  + "add it again with full access, then reopen it.")
             return
         }
 
@@ -286,6 +289,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             $0.orderOut(nil)
         }
         covers = []
+    }
+
+    private var permissionName: String {
+        if #available(macOS 27.3, *) { return "System & App Protection Override" }
+        if #available(macOS 27, *) { return "Device Control and Data Access" }
+        return "Accessibility"
+    }
+
+    /// macOS 27.3 shows no permission dialog and does not list the app by
+    /// itself, so the steps have to come from here.
+    private func explainPermission() {
+        let alert = NSAlert()
+        alert.messageText = "Wipedown needs permission to block keys"
+        if #available(macOS 27.3, *) {
+            alert.informativeText = """
+                1. In Privacy & Security, open \(permissionName).
+                2. Click + and choose Override System Protections.
+                3. Pick Wipedown in Applications.
+                4. Come back and click the lock button again.
+                """
+        } else {
+            alert.informativeText = """
+                1. In Privacy & Security, open \(permissionName).
+                2. Switch on Wipedown. If it is not listed, add it with +.
+                3. Come back and click the lock button again.
+                """
+        }
+        alert.addButton(withTitle: "Open Settings")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:"
+            + "com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility")!)
     }
 
     private func alert(_ title: String, _ detail: String) {

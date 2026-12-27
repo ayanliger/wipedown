@@ -16,9 +16,16 @@ Requires the Xcode command line tools.
 This builds the app, runs its self-test and copies it to `/Applications`,
 replacing any earlier copy.
 
-The first time a lock button is clicked, macOS asks for a permission. Turn on
-Wipedown in System Settings > Privacy & Security > Accessibility, then click the
-button again.
+Blocking keys needs a permission in System Settings > Privacy & Security. On
+macOS 27.3 and later there is no system prompt, so the app is added by hand:
+
+1. Open System & App Protection Override.
+2. Click + and choose Override System Protections.
+3. Pick Wipedown in Applications.
+
+The permission is called Device Control and Data Access in macOS 27.0 to 27.2
+and Accessibility in earlier versions. It gives an app broad control of the Mac
+and can be removed between cleanings.
 
 ## Use
 
