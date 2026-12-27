@@ -180,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             "Locks the keyboard and turns the screen black so you can wipe both. "
             + "To unlock, press and hold the button in the middle of the screen for 2 seconds.")
         info.preferredMaxLayoutWidth = 340
+        info.widthAnchor.constraint(equalToConstant: 340).isActive = true
         let lock = NSButton(title: "Lock for 5 minutes", target: self, action: #selector(lockFull))
         lock.controlSize = .large
         lock.keyEquivalent = "\r"
@@ -189,8 +190,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stack = NSStackView(views: [info, buttons])
         stack.orientation = .vertical
         stack.spacing = 18
-        stack.edgeInsets = NSEdgeInsets(top: 20, left: 24, bottom: 20, right: 24)
-        return stack
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        let content = NSView()
+        content.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
+        ])
+        return content
     }
 
     @objc private func lockFull() { lock(seconds: 300) }
